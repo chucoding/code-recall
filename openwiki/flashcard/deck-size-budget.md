@@ -1,11 +1,8 @@
 ---
 type: data-budget
-title: 덱 문서 크기 예산
-description: 한 날짜의 한국어·영어 플래시카드 덱을 하나의 Firestore 문서에 저장할 때 적용하는 바이트 예산과 축소 계약을 설명한다. 앱 실시간 생성과 서버 사전 생성이 같은 저장 규칙을 유지하는 방법을 다룬다.
+title: 플래시카드 덱 문서 크기 예산
+description: 한 날짜의 한국어·영어 플래시카드 덱을 하나의 Firestore 문서에 저장할 때의 바이트 예산, 축소 순서, 번역 시 남은 공간 계산을 설명한다. 앱과 Cloud Functions에 복제된 저장 계약 및 별도 데모 캐시 제한을 다룬다.
 tags: [flashcard, firestore, data-budget]
-verified:
-  - by: openwiki/0.7.0
-    at: 2026-10-05T07:59:19.883Z
 sources:
   - id: openwiki-source-43482a23192c1b4cd832a0a3
     resource: repo://app/src/features/flashcard/lib/deck-size.ts
@@ -19,56 +16,69 @@ sources:
     resource: repo://functions/src/flashcard-deck-size.ts
   - id: openwiki-source-bcaca72a0469dfd8f568b3ca
     resource: repo://functions/src/flashcard-pregeneration.ts
-generated: { by: "openwiki/0.7.0", at: "2026-10-05T07:59:19.883Z" }
+  - id: openwiki-source-667eb5d8c6e8dd4c13cc4171
+    resource: repo://functions/src/translateFlashcards.ts
+generated: { by: "openwiki/0.7.0", at: "2026-12-06T22:07:19.319Z" }
+verified:
+  - by: openwiki/0.7.0
+    at: 2026-12-06T22:07:19.319Z
 ---
 
-`users/{uid}/flashcards/{YYYY-MM-DD}` 한 문서에는 언어별 배열 `data_ko`, `data_en`가 함께 저장된다. Firestore 문서가 1 MiB(1,048,576 bytes)를 넘으면 쓰기가 거부되며, 큰 커밋의 원문 diff는 여러 카드에 반복되어 문서 크기를 빠르게 키운다. 따라서 덱은 **저장 직전**에 보수적인 문서 예산 안으로 축소한다. 이 경로의 소유권과 클라이언트 쓰기 권한은 [Firestore 데이터 경계](../architecture/firestore-data-boundary.md)를 참고한다.
+`users/{uid}/flashcards/{YYYY-MM-DD}` 한 문서에는 언어별 배열 `data_ko`, `data_en`가 함께 저장된다. 큰 커밋의 원문 diff가 카드마다 반복될 수 있으므로, 앱의 새 덱 생성·번역 저장과 서버 사전 생성은 Firestore 1 MiB 문서 상한보다 작은 예산에 맞춰 덱 표현을 줄인다. 이 문서는 **사용자 일별 덱**의 계약이다. 공개 랜딩용 `demoFlashcards` 캐시에는 뒤에서 설명하는 별도 정책이 적용된다. 경로 소유권과 쓰기 권한은 [Firestore 데이터 경계](../architecture/firestore-data-boundary.md)를 참고한다.
 
-## 예산과 측정 기준
+## 예산과 측정 단위
 
 | 항목 | 값 | 의미 |
 |---|---:|---|
-| Firestore 문서 상한 | 1,048,576 bytes | 넘으면 문서 쓰기가 거부되는 상한 |
-| `MAX_FLASHCARD_DOC_BYTES` | 900,000 bytes | 필드명 등을 고려한 안전 상한 |
-| `FLASHCARD_DECK_BUDGET_BYTES` | 450,000 bytes | 두 언어 필드가 같은 문서 예산을 공유하므로 언어별 기본 절반 |
-| `MAX_RAW_DIFF_CHARS` | 30,000자 | 카드에 남길 `rawDiff`의 최초 상한이며 생성 프롬프트의 diff 상한과 동일 |
-| `MIN_RAW_DIFF_CHARS` | 1,000자 | 이보다 짧게 해야 하면 `rawDiff`를 저장하지 않는 경계 |
-| `MAX_FILES_PER_CARD` | 20개 | 파일 보기 탭에 남길 파일 메타데이터 상한 |
+| Firestore 문서 상한 | 1,048,576 bytes | 이보다 크면 문서 쓰기가 거부되는 상한 |
+| `MAX_FLASHCARD_DOC_BYTES` | 900,000 bytes | 필드 이름 등 여유를 둔 사용자 날짜 문서 안전 상한 |
+| `FLASHCARD_DECK_BUDGET_BYTES` | 450,000 bytes | 두 언어 덱이 한 문서를 공유할 때의 언어별 기본 예산 |
+| `MAX_RAW_DIFF_CHARS` | 30,000자 | 카드별 `rawDiff`의 최초 상한 |
+| `MIN_RAW_DIFF_CHARS` | 1,000자 | 이보다 더 줄여야 하면 `rawDiff`를 생략하는 경계 |
+| `MAX_FILES_PER_CARD` | 20개 | 카드에 남길 변경 파일 메타데이터 수 |
 
-앱은 `TextEncoder().encode(JSON.stringify(deck)).length`, 서버는 `Buffer.byteLength(JSON.stringify(deck), "utf8")`로 덱 배열의 UTF-8 직렬화 크기를 잰다. 이는 Firestore의 정확한 저장 크기 계산식은 아니지만 JSON의 따옴표와 이스케이프까지 포함하는 보수적 근사치다. 예산은 카드 수를 제한하는 규칙이 아니라 저장 표현의 바이트 크기 제한이다.
+앱은 `TextEncoder().encode(JSON.stringify(deck)).length`, Functions는 `Buffer.byteLength(JSON.stringify(deck), "utf8")`로 **덱 배열 JSON의 UTF-8 바이트 수**를 측정한다. 이는 Firestore가 계산하는 실제 문서 크기와 같은 산식은 아니므로, 문서 전체의 정확한 크기 보증이 아니라 두 구현이 공유하는 보수적 판정 기준이다. 카드 수 제한이 아니라 직렬화된 저장 표현의 크기 제한이라는 점도 중요하다.
 
 ```mermaid
 flowchart TD
-  Input["생성된 카드 덱"] --> Compact["파일 patch 제거 및 파일 20개로 제한"]
+  Input["생성 또는 번역된 카드 덱"] --> Compact["patch 제거와 파일 20개 제한"]
   Compact --> Try["rawDiff 30000자로 절단"]
   Try --> Fits{"덱 JSON UTF-8 크기가 예산 이하"}
-  Fits -->|"예"| Save["data_ko 또는 data_en 병합 저장"]
+  Fits -->|"예"| Save["data 언어 필드 병합 저장"]
   Fits -->|"아니오"| Half{"다음 절반 길이가 1000자 이상"}
   Half -->|"예"| Try
-  Half -->|"아니오"| NoDiff["rawDiff 없이 축소"]
+  Half -->|"아니오"| NoDiff["rawDiff 없이 반환"]
   NoDiff --> Save
 ```
 
-저장 직전에 중복 데이터를 먼저 제거하고, 남은 원문 diff만 단계적으로 줄이는 흐름이다.
+*생성·번역 경로가 중복 데이터를 먼저 없애고 원문 diff의 세부도를 단계적으로 낮추는 흐름이다.*
 
-## 축소 순서와 보존되는 정보
+## 축소 정책과 보존 규칙
 
-`fitFlashcardDeckToBudget`은 각 후보 길이에 대해 모든 카드를 축소하고 크기를 재서, 예산에 처음 들어오는 표현을 선택한다.
+`fitFlashcardDeckToBudget`은 후보 `rawDiff` 길이마다 모든 카드를 축소해 측정하고, 예산 이하가 되는 첫 표현을 선택한다.
 
-1. 각 카드의 `metadata.files[].patch`를 항상 제거한다. 같은 변경 내용이 `rawDiff`에 이미 있어 중복이며, 파일 보기 탭은 `filename`, `raw_url` 등의 남은 메타데이터로 원본 파일을 다시 가져올 수 있다.
-2. `files`는 앞의 20개만 남긴다.
-3. `rawDiff`는 30,000자부터 시작하여 `30,000 → 15,000 → 7,500 ...`처럼 절반씩 줄인다. 질문·답변·하이라이트와 커밋/저장소/브랜치 메타데이터는 이 단계에서 유지한다.
-4. 1,000자 이상인 모든 후보도 예산을 넘으면 `rawDiff` 자체를 뺀 표현을 반환한다. 질문 재생성에는 원문 diff가 필요하므로 이런 카드에서는 재생성 UI가 숨겨진다.
+1. 각 카드의 `metadata.files[].patch`를 제거한다. 같은 변경 내용은 `rawDiff`에 중복될 수 있으며, 파일 목록에는 `filename`, `raw_url` 등 나머지 메타데이터를 둔다.
+2. `files`가 있으면 앞에서부터 20개만 남긴다.
+3. `rawDiff`는 30,000자에서 시작해 `30,000 → 15,000 → 7,500 → …`처럼 절반씩 줄인다. 질문, 답변, highlight, 커밋·저장소·브랜치 메타데이터는 이 단계에서 그대로 둔다.
+4. 1,000자 이상인 모든 후보도 예산을 넘으면 `rawDiff` 없이 반환한다.
 
-원문 diff는 설명 가능성과 문서 크기 사이의 의도적인 trade-off다. `patch`를 없애도 `rawDiff`가 남아 있으면 카드 뒷면의 Diff 보기는 유지된다. 반대로 최종 단계에서 diff를 없애면 저장 실패는 피하지만, 해당 카드는 질문·답변과 비-diff 메타데이터만 가진다. 따라서 이 알고리즘은 카드 자체를 임의로 삭제하는 대신, 먼저 중복 표현과 원문 세부도를 희생한다.
+이 과정은 `map`과 `slice(0, …)`를 사용하므로 **카드 순서를 바꾸거나 카드를 골라 삭제하지 않으며**, 파일도 원래 목록의 앞부분 순서를 유지한다. 대신 diff 없는 카드에서는 `rawDiff`가 있을 때만 표시되는 질문 재생성 버튼과 Diff 보기를 사용할 수 없다. 파일 보기의 원본 조회와 화면 동작은 [카드 생성 경로](generation-paths.md)를 참고한다.
 
 ### Markdown 안전 절단
 
-`rawDiff`는 Markdown이며 보통 ` ```diff ` 코드 펜스를 포함한다. 단순 문자열 절단 지점까지의 펜스 개수가 홀수이면 절단 결과에 닫는 ` ``` `를 추가한 뒤 `…(truncated)`를 붙인다. 렌더러가 이후 본문까지 코드 블록으로 해석하는 문제를 막는 대신, 마지막 hunk나 코드 줄은 불완전할 수 있다. 이 표시는 원문 전체가 아니라 저장 예산 때문에 잘린 미리보기임을 명시한다.
+`rawDiff`는 Markdown 코드 펜스를 포함할 수 있다. 절단 지점까지 `^``` ` 펜스가 홀수이면 닫는 ` ``` `를 추가하고, 언제나 `…(truncated)` 표식을 붙인다. 따라서 마지막 hunk나 코드 줄은 불완전할 수 있어도 이후 본문이 코드 블록으로 계속 해석되는 문제를 피하고, 표시 내용이 원문 전체가 아니라 예산 때문에 잘린 것임을 드러낸다.
 
-## 앱 쓰기 경로의 남은 예산
+### 보장 범위와 실패 여지
 
-앱의 `useTodayFlashcards`는 오늘 문서에서 현재 언어 덱을 먼저 읽는다. 현재 언어 덱이 없고 반대 언어 덱이 있으면 번역 결과를 저장하기 전에 다음 중 작은 값을 번역 덱의 예산으로 쓴다.
+이 함수는 diff와 `patch`를 줄이는 **best-effort 축소기**다. 질문·답변·highlight·나머지 메타데이터만으로도 예산을 넘으면, 마지막 단계는 카드를 거부하거나 더 줄이지 않고 `rawDiff` 없는 덱을 반환한다. 따라서 이 반환값이 항상 전달받은 예산 이하라는 보장은 없다. 카드 필드를 추가하거나 비-diff 메타데이터가 커지는 변경은 이 실패 경로와 실제 Firestore 쓰기 실패를 함께 검증해야 한다.
+
+또한 이 축소는 새 생성·번역 저장에 적용된다. 현재 언어 덱을 이미 읽은 뒤 브랜치를 보강하는 `useTodayFlashcards`의 best-effort 쓰기는 보강한 덱을 다시 축소하지 않는다. 기존 문서가 상한에 가까울 때 이 경로에서 늘어나는 필드도 예산 검사의 대상이 되도록 바꾸려면, 데이터 손실 없이 재적용할 정책을 별도로 결정해야 한다.
+
+## 번역 덱의 남은 예산과 순서
+
+오늘 문서에 현재 언어 덱이 없고 반대 언어 덱이 있으면 앱은 GitHub·카드 생성을 다시 하지 않고 `translateFlashcards`를 호출한다. 함수는 응답의 `i`번째 번역을 원본의 `i`번째 카드에 다시 합치고, 번역 항목이 부족하면 그 카드의 기존 question·answer를 유지한다. 그러므로 번역 결과는 원본 덱의 카드 순서와 메타데이터를 유지한 채 축소기로 전달된다.
+
+두 언어 덱은 같은 문서 공간을 쓰므로 번역 결과에는 다음 값을 전달한다.
 
 ```ts
 Math.min(
@@ -77,24 +87,28 @@ Math.min(
 )
 ```
 
-이 계산은 예산 도입 이전의 큰 반대 언어 덱이 남아 있는 경우에도 두 배열의 합이 안전 상한을 넘지 않게 하려는 호환 처리다. 두 덱이 모두 없어서 새로 생성하는 경우에는 기본 언어별 예산으로 축소 후 `setDoc(..., { merge: true })`로 해당 `data_{lang}` 필드만 쓴다. 생성 경로 전체와 언어 전환의 관계는 [카드 생성 경로](generation-paths.md)를 참고한다.
+이는 기본 언어별 예산과 반대 언어 덱을 JSON으로 잰 뒤의 **남은 안전 예산 중 작은 값**을 번역 덱의 목표로 삼는 계산이다. 예산 도입 전에 저장된 반대 언어 덱이 큰 경우에도 새 번역 덱이 차지할 공간을 줄이려는 호환 처리다. 다만 반대 덱만으로 900,000 bytes를 넘으면 이 값은 음수가 될 수 있고, 앞서 본 diff 없는 fallback도 그 음수 목표를 충족시킨다는 보장은 없다. 이 경우 쓰기는 실패할 수 있으므로, 기존 과대 문서를 복구하는 정책으로 오해해서는 안 된다.
 
-## 서버 사전 생성과 동시성
+두 언어 덱이 모두 없을 때는 기본 450,000-byte 예산으로 축소하고 `setDoc(..., { merge: true })`로 해당 `data_{lang}` 필드만 기록한다. 앱의 전체 언어 선택 우선순위는 [카드 생성 경로](generation-paths.md)에 있다.
 
-서버 사전 생성은 카드 생성 결과를 같은 `fitFlashcardDeckToBudget` 규칙으로 축소한 뒤 `data_{language}`를 트랜잭션 병합 저장한다. 저장 전과 트랜잭션 안에서 이미 덱이 존재하는지 확인하므로, 사용자가 앱에서 먼저 생성한 문서를 서버가 덮어쓰지 않는다. 서버는 어느 한 언어 덱이라도 있으면 작업을 건너뛴다. 따라서 언어별 덱을 나중에 채우는 일은 앱의 번역 경로가 담당하며, 그때 위의 남은 예산 계산이 필요하다. 스케줄링·재시도·완료 기록의 세부 사항은 [오늘의 플래시카드 사전 생성](pregeneration.md)에 있다.
+## 서버 사전 생성과 저장 경쟁
 
-## 변경 계약: 복제 구현을 함께 갱신한다
+서버 사전 생성도 생성한 덱을 Functions 쪽 `fitFlashcardDeckToBudget`으로 축소한 뒤 `data_{language}`만 트랜잭션 병합 저장한다. 그러나 서버는 언어별 빈 칸을 나중에 독자적으로 채우지 않는다. 일반 읽기와 트랜잭션 내부에서 `data_ko`, `data_en` 중 **어느 하나라도** 비어 있지 않은 배열이면 저장을 포기한다. 앱이 자정 직후 먼저 생성한 문서를 덮어쓰지 않기 위해서이며, 나머지 언어를 채우는 책임은 위의 앱 번역 경로에 있다. 스케줄·완료 기록·재시도는 [오늘의 플래시카드 사전 생성](pregeneration.md)에 있다.
 
-앱의 `app/src/features/flashcard/lib/deck-size.ts`와 서버의 `functions/src/flashcard-deck-size.ts`는 별도 패키지여서 이 로직을 공유하지 않고 동등한 구현을 각각 가진다. 두 구현은 다음을 함께 바꿔야 한다.
+## 동기화 지점: 두 구현을 한 계약으로 바꾼다
 
-- 문서·언어별 예산, diff 최대/최소 길이, 파일 수 상한
-- JSON UTF-8 측정 방식과 비교 조건
-- `patch` 제거, 파일 보존 필드, `rawDiff` 생략 조건
+`app/src/features/flashcard/lib/deck-size.ts`와 `functions/src/flashcard-deck-size.ts`는 별도 패키지이므로 코드를 공유하지 않고 같은 정책을 각각 구현한다. 특히 앱 구현만 `budgetBytes` 인자를 받아 번역 시 남은 예산을 적용하고, 서버 구현은 기본 언어별 예산만 쓴다. 다음은 한쪽만 바꾸면 안 되는 동기화 지점이다.
+
+- `MAX_FLASHCARD_DOC_BYTES`, 언어별 기본 예산, diff 최대·최소 길이, 파일 수 상한
+- JSON UTF-8 측정 방식과 `<=` 비교 조건
+- `patch` 제거, 파일 보존 필드, diff 생략 fallback
 - 코드 펜스 닫기와 `…(truncated)` 표식을 포함한 절단 형식
-- 카드 및 파일 메타데이터 타입이 바뀔 때 축소 대상 필드
+- 카드·파일 메타데이터 타입과, 새 필드가 남기는 비-diff 크기
 
-한쪽만 변경하면 실시간 생성과 사전 생성이 같은 날짜 문서에 서로 다른 크기·표현의 덱을 기록한다. 특히 앱에서 예산을 늘리고 서버를 그대로 두면 사전 생성 카드가 불필요하게 손실될 수 있고, 반대로 서버만 늘리면 앱이 번역 덱을 추가할 때 문서 상한을 넘길 위험이 생긴다. 상수나 축소 규칙 변경은 두 파일과 두 쓰기 경로를 하나의 변경으로 검토하고, 경계 크기·열린/닫힌 코드 펜스·diff 없는 fallback·기존 반대 언어 덱이 큰 번역 저장을 각각 검증해야 한다. 현재 이 전용 축소 모듈에 대한 테스트 파일은 없으므로, 계약 변경에는 양 구현을 같은 fixture로 비교하는 단위 테스트를 추가하는 것이 안전하다.
+한쪽만 변경하면 앱 즉시 생성·번역과 서버 사전 생성이 동일한 날짜 문서에 서로 다른 크기와 표현의 덱을 기록한다. 상수 또는 축소 규칙 변경은 두 파일과 세 저장 경로를 같은 PR에서 검토하고, 경계 크기, 열린 펜스, diff 없는 fallback, 큰 반대 언어 덱, 카드·파일 순서 보존을 같은 fixture로 대조하는 테스트를 추가하는 것이 안전하다.
 
-## 별도인 데모 캐시 예산
+## 별도 정책인 데모 캐시
 
-`demoFlashcards/{cacheId}`는 사용자 날짜 덱과 다른 문서 모델이다. 데모 사전 생성은 언어별로 문서 하나를 만들고, 커밋당 파일을 10개·각 patch를 4,000자로 제한한 뒤 문서 전체의 JSON UTF-8 크기가 900,000 bytes를 넘으면 **축소 재시도 없이 저장을 건너뛴다**. 그러므로 데모의 `MAX_DOCUMENT_BYTES = 900_000`은 같은 Firestore 상한에 대한 별도 캐시 정책이지, 위의 두 언어 `data_ko`/`data_en` 공유 예산 계약을 대체하지 않는다.
+`demoFlashcards/{cacheId}`는 사용자 날짜 덱과 다른 공개 캐시 모델이며, 언어마다 문서 하나를 만든다. 데모 사전 생성은 커밋당 파일을 10개, 각 `patch`를 4,000자로 제한한다. 이어 `{ repositoryFullName, lang, branch?, cards }` 전체 JSON의 UTF-8 크기를 재어 900,000 bytes보다 크면 **축소를 재시도하지 않고 저장을 건너뛴다**.
+
+따라서 데모의 `MAX_DOCUMENT_BYTES = 900_000`은 같은 Firestore 한도를 고려한 독립적인 캐시 방어다. 이를 사용자 날짜 문서의 `data_ko`·`data_en` 공유 예산, 번역 시 남은 예산 계산, 또는 사용자 덱의 카드 축소 계약으로 사용해서는 안 된다.

@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8793332e463148cd98cbf5676d7230fd438ba1c507ecae48ab432acd4de74533",
+  "claims": [
+    {
+      "id": "claim_866166a006af4749ab14b3eaf0a1a182",
+      "statement": "`functions/src/stripe.ts`에는 `createCheckoutSession`과 `stripeWebhook` HTTP Functions 구현이 있지만 `functions/src/index.ts`에서 Stripe 모듈 export가 주석 처리되어 있어, 현재 Functions 배포물에는 해당 엔드포인트가 포함되지 않는다.",
+      "evidence": [
+        {
+          "resource": "repo://functions/src/index.ts#L10-L18",
+          "version": "repo-lines-v1:sha256:7105836c2e9954191c4f4a7e4a7ccf1ec12c39279fb7be8a28d697e6c6b60729:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGU1NzNmNDljZjQwNWUyNGIzYTNhNDk4MWI5NTcyNWE3N2YzMDU0OGNjOTk2NmY1OGJlMjA0MjMwZGEwNGExZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM4OGRiODQ4MTIwZTlkOGMwYWFiYjU1MmViMjQ1YTEyODgyMzQxNWZlZDcxYmY3NjYyN2IzZTJhNzE5ZWU0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2YxMTFlZjBjOTA2ZDY5NWQzOWU5MTZkNzE2ZjY2OTE1NmUzMDVjNzc0YjUyNDAxZWU5ZmJmNWNkMzRmNmUyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://functions/src/stripe.ts#L31-L163",
+          "version": "repo-lines-v1:sha256:493889e324f9570715cff66e08bae548dd10fba556df9dc3f7a457418d9d143c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0OTk2N2VjMWVkMzgzNmY4ZWIxN2FmZjE3MmI1YmZlZjdkZTYwNDg1YTQzOWM2Y2ExMWM1OTFlMTc1NTczOWFlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI4MTEzZWVjMjQ4NjNjM2E2NzdiN2E3YWVmNzk5ODM3MTNjY2VjZDQ5YTk0NTljYmY2OWFiMzdjYjUwMWI2M2VhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5ZDYzNzUzMGNkZGYxMDNjZmNjMTRlZTZhYjEwZDc0MjAwZjU4MTQxN2JmNThlOTcxMzIwMDY2ZjRhNmM5ZTI4In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_597bd88aa6e9451684d3397f68503a08",
+      "statement": "클라이언트 `useSubscription`은 `users/{uid}`를 실시간 구독하고 값이 정확히 `pro`인 경우만 Pro로, 문서 부재·읽기 오류·그 밖의 값은 Free로 해석한다.",
+      "evidence": [
+        {
+          "resource": "repo://app/src/features/subscription/model/useSubscription.ts#L7-L49",
+          "version": "repo-lines-v1:sha256:dd67af62df6df3775c97f4cf5188100c823184f1a3620de018122adc0574e1df:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3YzFhNGM0OTEzMmM1OGJlMWQ1ODY2NWNiZmY0MGY1ZjhlZjRmNDUyNWQ3NWJjOTc5YWEyNjFlZDBhODE5MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1ZmZhMTcyNzg5NDNmNmNlNjFkNDNjMmNiY2MwN2ZhODUxNjIwMTg5MTgzYTY2OTAxZGY1NTExMTAyNjNjMDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ4Mzc0ZmQ3OGY0NzgwMzk5Njg2YzkzOWYyMmVkYWE5ODE0Y2I4ZWQ5NTQxNTg2OTRlNWMzOWY5YTFkNjcwNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_81288ab2a0f64a72a267ba8bfccd6bdf",
+      "statement": "등급은 저장소 선택, 복습 범위, 일반 AI 호출량, 질문 재생성 및 Settings 기능에 연결된다. Settings UI는 Free 1개와 Pro 최대 5개 저장소를 적용하고, 카드 생성은 Free `[1, 7]`일·Pro `[1, 7, 30]`일 전을 선택하며, AI guard는 서버에서 Free 100회·Pro 300회 일일 한도를 사용한다.",
+      "evidence": [
+        {
+          "resource": "repo://app/src/features/flashcard/model/useTodayFlashcards.ts#L20-L41",
+          "version": "repo-lines-v1:sha256:329f8bac22ede407c5a292a18fe87b2e392713851563db0acfa8a5f39b813d33:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkMGRiYTQ0YTg4ZTIzOGI0NmEyZDFkOGQ0NzY3ZmU1NmNiOGY3MzEzMTYyODBkOWQwN2IyODgxMWE3ZjI0OWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyZjUzNTk2NzllNjhlYjg0Mjg1OWNhNjEzYzU3ZmMxOTM1MzU3NmY3NDAyMzYwMTI4ZjI1YWRkZjIxYThjZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMDI3ZmNmYzE5MjFhMDljOTA2ODA3ZTk5ZjM3ZjA4YTc5MGE1MDdmMTRiYWZjMjIxNGJmNmE4NjYwNTBjZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5ZWQyYzk4YmU4MjkxYWQzMmViMjE5ZjQzMzQ5ZDU1MWFhZjczN2NkNGQ1NDY2OGU4NTE1MjMzNDY2ODhmOTkifQ"
+        },
+        {
+          "resource": "repo://app/src/pages/Settings.tsx#L225-L244",
+          "version": "repo-lines-v1:sha256:0609c497c2dfbf010546dc68a64fee4bd70e7b913ac5a9fc072f1651b4524021:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwMzU3MzA2YWY3ZTJlMDJlNjM0NThlMjNhMmUyOWM4YjYxYjZkODEzNzE3YjUwYTNlNWUwZjNlMGI3NDZmN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVmMjg4ZGY3NTI2MDNjMmVjZWM2ZTE1YWU0M2NmMWExNzc2N2I2Y2ExYzI3NmRjNGFlMzZhNGE0ZDJjOTc0MTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExODM5M2UxZmRkZTMzYmM3N2IzYjJmOTRmNWE3OGU5YmE3YjZlYzMzYWM2MzgxYWNlOTUyMDg3MjA3OGM4YWMifQ"
+        },
+        {
+          "resource": "repo://app/src/pages/Settings.tsx#L40-L42",
+          "version": "repo-lines-v1:sha256:7cdb0b78a7f4e255481c9d6049a235fa6fc65086a7de48777b02f70567444ea9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTI3ZDE3OTZkZTIxYmU4OGU1Mjc5NWNmZGYzOTJkNmI4NzAzMzcxNzgxNjMzNDYzYzc5OWJjZmFjOGYzNDg4MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDJkM2RkYjQ1Y2JhNDBhM2I5ZDFjZDJmOTc5MWM0YjVkMDk5ZDZjOWEwYWRmZGQxNTcxZDMxMDAyNWVhOGU5YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGEzMTJkOWYzNjZmMGI1OTU0ODFhOTI2YjY5ODFlNGIwZjJhMTE1MTc3YTEzYzI5OWI5ZjQ1MjRjMzFiMDFlMiJ9"
+        },
+        {
+          "resource": "repo://functions/src/ai-guard.ts#L133-L161",
+          "version": "repo-lines-v1:sha256:ec05e93055db4b573f8c849610d17520bacef8942df4b0764ff299600926b6c7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5YTZlZGYzOThhMmFjZjAzMzZiODU3NGU1NjhjYjU2ZjY5NjUyMTIxOWIzM2M4MTY3M2Y5ZTlkYmUzNjJlNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNWQ0MGVkZTA2YTQwYTg1ZGEzMWJhMTFmNmVkM2VjZTYxNjJiODZkMjQwMjgxNzhhZmM4YWY3Yzk3NWVhYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlZWVmZGQ1MTEzZDk5MDU2ZjFlMTlkZTFiN2Q1YmVkZTZlMGEzMDFmOWU4ZjdiZTRlYWQzZjhmOGRhODY2YzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM3OTI5ZTkxZTBmOTljM2U4MjVkZTY5YjQzNWZiNjQ4NGQxYjBhMWRmMmY0NjU2MWFiZjFhMjlmMDQxODhiODgifQ"
+        },
+        {
+          "resource": "repo://functions/src/ai-guard.ts#L36-L40",
+          "version": "repo-lines-v1:sha256:22b1b09a913c969aa7a6bd64cae978fdc2fb3264f13b11b64b1fe44a0679b4cb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTdmMzhmMjU4MTE2MTJmNzg1YjAzOTc1NjJkYzU0YjkxNWZhYmJjNjNjOGNiYzU2Nzk2YjNhMWJjZDcwZTcyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmFlZGM4MTNmODM0ZTU3ZmViMWQwZGUzMTAwMTM2ZDY2NGIwNGJlMjdlNGVmMGU5YjlhNWJkYTQxY2ZmMDk4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmQ5NGFiNjk0NjQ5OTQ2NzUxZTZkYWNiMDljNmU1NWY4MzNmNjRmNWNmZGUwNGUzZmE2ZTdjNTVkZWM2M2QzMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTc2YmZkYWQ2MWEwYzM3ZWU5Nzc3MzIxODk1YTlhNTU1ODkwMzA4ODlkYWQ0YzE0ZjMzMDQyNDRmYWI2Y2QyZSJ9"
+        },
+        {
+          "resource": "repo://functions/src/flashcard-pregeneration.ts#L83-L85",
+          "version": "repo-lines-v1:sha256:f7ca3f32a128eed1e7e60379f652f8eed4ccc6cefe875ec6478f136d6bf96f3e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk1YWJmNmVhOTU4OWVlNjg5NDQ3OWQ5YmFlMDE0YmIyMmFiMDM4ODg1NzJmYzNlNjdhZjRlMTdmZWFlZjhhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkyM2E5YTBlZjNhYmUyYzVkNDBjMmY4ZWQ4ZmQ2NDY3ZmI4Nzg4MWM0ZDg1ZDRlNDVmYWMxZWJjZGQ1ZGJkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2Y4OGU5MjJmODhlMTYzZTYwODM4MDE1OTEyMWQ0ZmQ2YjVhYWRlYzI3ZGU0MzcxOWQ0ZDFkNGVlZDM2MjQ3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmI4ZjZjYzFiMTJlMDM2MjczZWRhNTIwMDAxZmY5YzM2NjIwMzBmNDhmNDNiMTQzNmE2Y2MwM2YyYWJiODE0MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f211551a198e4e359c87ec5e63e74063",
+      "statement": "Firestore 규칙은 `users/{uid}`에서 클라이언트 변경을 허용 목록으로 제한하므로 `subscriptionTier`, `subscriptionPeriodEnd`, `stripeCustomerId`는 클라이언트가 생성·변경할 수 없는 서버 전용 필드이며, Settings는 병합 쓰기로 설정 필드만 갱신한다.",
+      "evidence": [
+        {
+          "resource": "repo://app/src/pages/Settings.tsx#L259-L290",
+          "version": "repo-lines-v1:sha256:ed870aa5b2f84ee582e03404487aebc928ecd02965e05a36998aa2b9c081214e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NTNhNzJiMDRhMDczYWVkZGZmYzljM2RkZTkyNGExYzJkMGNmYTQwYjgxMDk2YTVlNmJiMmQ5ZDhiYWQ0ZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlNjE5YWNkYjc3ZWMxZGZkNTcyMDhiMzZjMTlmZjFkNjg5NThmY2QzNzA4MGM2OWI3NGU0YzE2ODQxYWM4MjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlMDVlMzJiMzM4MjE1YTFhZjIxMDFhMWQ0M2IwZDVhMzExNTk2OWZhZDk0MzlhMDY2NTJjNjAxNGU1NTIxNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2NzVlMTM4OTU5ODA2ODY1N2NiNTlhYjcwYmFlMGE2OGNlYjNhZjllZDliZDZlZTQ1ZjEzNjI0ODkyZTRkN2IifQ"
+        },
+        {
+          "resource": "repo://firestore.rules#L152-L172",
+          "version": "repo-lines-v1:sha256:93df6a1d9b77115a0da38f8dc00377401fcd484d4955ef919028d6a3e106fbd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNWM0NzI3YTVjNmE2ZTFmNDVhNmI2OGVjYzczNWE1ZjE4NDM4MmRhNTU3ZTE4MDNmY2Q2MzkzYzVkZTdhZGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlN2IxYTFlMGIyY2Q3MzIzMzI0ZmRmM2MwZGFiYzE4YzVkMTBiNzkwNDQ4NDBhNWIzYjI2NmUyZjA3NDBkY2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhZTZkNjg5MWU1ZDViMjVkMGZkNzE4MzgzNDViMTkwNTljZWEyOTAzYWZlMjRlZmEzYjM4ZmYyYjNjNTRmMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5ZTkyNTY5MGU1ZTJkNTkyYTY1Y2U1YTRiNmIyMjVkNzBhYWNlZjBmNGExYzQxNWFjNjFmZWQyMGYzNDRhOTgifQ"
+        },
+        {
+          "resource": "repo://firestore.rules#L66-L81",
+          "version": "repo-lines-v1:sha256:9d676f94775a831a022a009df5cf0e4ab481eb0ba0eca385b5fe5f706e0024a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3YjU4YTdiNDBlMWE3ZjNlMmMxY2I1YzdhODBlODcyNDc4ODRiZjBhZDE5YzZmMGIxNDViNjA5ZGM0OTNkNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5NmRlOGE2M2NjNWRjYjQxZWFlZTQ0MzI1ZDNjOTkxMzU0YzdiYWQ0N2RiZDU1NjczYjVkZTNjNGM3ZWE4ZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwOWZmNTRlN2MyYjY5MTU5MjRjZTZlZTU3NDE0NmU4ZGI4YjVmNjA3NDJjNWQ0MTRmMzU3ZTNmYjZjOTIxZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1NGUwYjcxZDQzZjg3ZWQ1NGE3ZGJlNjVlM2FkNzE2OTE1ZDVkMDQzZTg4OTFlNzJmNDA2YjQzMDljYTU0Y2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_236465dd34ed421394be663abdc90a01",
+      "statement": "의도된 Checkout 흐름에서 `createCheckoutSession`은 Firebase ID 토큰으로 UID를 확인하고 서버 환경의 가격 ID와 기존 `stripeCustomerId` 또는 Auth 이메일로 Stripe subscription Checkout Session을 만들며, UID를 `client_reference_id` 및 subscription metadata에 넣는다.",
+      "evidence": [
+        {
+          "resource": "repo://app/src/features/subscription/api/subscriptionApi.ts#L4-L18",
+          "version": "repo-lines-v1:sha256:bcfed7094de446da0d5885645bedb71c8386f02f88bf0871a466b3d0d6ff7984:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5ZTg5Njk3Zjk2ZmM0MjE3OWJlZTY5YWM2ZDdiNDQ3ZWIyNzY0MWY1NzI2OWVkMWEwNWYwZjZhYjVlYWEwYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwY2E5NDM3ZTJmODk3YmJlYzNjZjFmZTJhM2UzOWJiNDYwYjAzNzMwOTY4NTk2MTVjYTdkZjMxZmUzM2YyOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1Nzk2NzExYmM2ODA5NmVhZGI0MzcyNGMxMTIwNTMzMWE5MzhmMzhkNzdmNDEzMmM5YTA4YTVlZjE3YmQ4ZmYifQ"
+        },
+        {
+          "resource": "repo://app/src/pages/Pricing.tsx#L11-L26",
+          "version": "repo-lines-v1:sha256:3a3fd58e2b09afc5dfa1718ff1b8870975bba5836eb9efa60c8b21f516a380fa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1ODNmNDdkMjEzZWFlOGZiNzM3OGY2ODJkZjEwYzI4NWMwYjlhNmFlMDQ0MDJiOTA5MTE1NGU5YzBhMDk3ZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwY2E3ZmY0MGRmOTBhNWNjYmMxNDVkMzAyZWM2ZTA3YjkzMjllMDIxM2UzODY3OTJkYmQ1NzBmMTI5MzBmNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNmRjNjY4OWU0MmJlMmNiMmU2MWI4YmYyZDQxMDdkNWFhYWViYjI5NDE2MjI5OTA3YTZhNDg1NGFlMTMxNjUifQ"
+        },
+        {
+          "resource": "repo://app/src/shared/api/apiClient.ts#L18-L39",
+          "version": "repo-lines-v1:sha256:6c740f18fe658bfc69441477b237f409146287699ed1a049ab23ad0878da188f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlMzA1OGY5OGVkZmM5MTA3ZjVhYWU2NDQzN2Q1MWNmMTc5YjkyZTFlODYxOWRlY2JlM2Y2MDYwYTU1ZWUyYWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5OTY3ZWMxZWQzODM2ZjhlYjE3YWZmMTcyYjViZmVmN2RlNjA0ODVhNDM5YzZjYTExYzU5MWUxNzU1NzM5YWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzODNhYzE5OThhZDg4Mjg4NDVjNzBlZGZmOWQyNWZjYzc4OTU3ZjU1MzBhNzk4MzhkNTE4NGExZTE3MGZlNDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlOWU0YTM2OTkxYTdkMjBlYTdiYWM1ODU2MTRmYjMzMjVmNDNkZWIxYzU1NmU3NmUyYzljYTc2ZGZkMTllZmUifQ"
+        },
+        {
+          "resource": "repo://functions/src/stripe.ts#L18-L88",
+          "version": "repo-lines-v1:sha256:1eb42c67da0afb96bf5e8a7705181e46aba7c1d20bb6589c8b5a6906d3da8dcb:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5OTY3ZWMxZWQzODM2ZjhlYjE3YWZmMTcyYjViZmVmN2RlNjA0ODVhNDM5YzZjYTExYzU5MWUxNzU1NzM5YWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0NTUwNmRjNGRhNzNiMzMyZDBhMTEwODU4ODljNDg1ZGNjNjM4M2ViODczNTc1ZjMzYmMzYWI4ZTAzMThmZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1ZjlmYzE1ZGRmMTczY2FmYWFmYjM2YzVjNDg0ZGYxNzdhN2NlMTliNGVjODJkNjhmZDI2Y2I2ODA2MGQ2ZTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a0778ef4d03844c896e44290a5a48b7f",
+      "statement": "`stripeWebhook`은 `stripe-signature`, webhook secret, 우선적인 raw body로 Stripe 이벤트 서명을 검증한 뒤, Checkout 완료와 활성 또는 trialing subscription 이벤트를 Pro 및 기간 종료로 Firestore에 병합하고 그 밖의 subscription 상태는 Free와 null 기간 종료로 병합한다.",
+      "evidence": [
+        {
+          "resource": "repo://functions/src/stripe.ts#L90-L186",
+          "version": "repo-lines-v1:sha256:697111d5023be9b5cec9c1efd3ee5c5604cdd5a795604afd210de6bf680d4cc6:eyJzZWxlY3RlZExpbmVDb3VudCI6OTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlYmMyYzgxNzljNTg2YTcyYzIwMzcxMmE4YjU5NTdmMzI1NjBkNGFhZTJmNTIyZDMwNzI3YzlhNzQ2NWQ2OWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5cd54a669e844b7fa496a4770a330994",
+      "statement": "현재 Checkout 구현은 호출자가 보낸 `returnUrlBase`를 허용 origin 검증 없이 success·cancel URL의 base로 사용하고, 성공 URL은 `subscription=success`를 포함하는 Settings UX 신호다.",
+      "evidence": [
+        {
+          "resource": "repo://app/src/pages/Settings.tsx#L128-L135",
+          "version": "repo-lines-v1:sha256:6e314b7829a0faaf65e73252ff374b8071e8f6ae1eb865fdccb209c930d78549:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDUwNGQwMzY1NmU1ZTI1ZTBmMTI3NjA0MDIwODM2ZGE3ODQxYjgwMTE0ZDU2ZTA0MmM3YzU5MjUzOTExYzJiMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRjNTJmMDhiMzliMDhiMDFjOGQzMDhiZjg4MGIwYmVmMDJmZDFkZmNjOWQ5YWE5M2E0ZDFiNWY0ZDU4YjZjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjcyNTg0NTFiZmIxNjcwYTExNGI4NWE1YjQyZjJiMDk5OTViNjE2ZWVhZjc0Yzg4ZGJhMGE2OTg1MDIxMDI3ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjI1MTg3OGVmMWFkMGIyMDAxNWE0ZDJmYmM4ZTUxMTdjYzBmMGM0MTk0Mjk5NmE2N2U5ZDRjOTNhYzk4MmIxNyJ9"
+        },
+        {
+          "resource": "repo://functions/src/stripe.ts#L43-L54",
+          "version": "repo-lines-v1:sha256:010c527f6e1e5169db918170213d19ad5db38c579bb68ae6a971f4eb469a4cfc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1OTczMTE1ZGUzNGMzNWY3Mjg1ZjMzNTk3MTdhM2U2ZWYxYzg2YWYxOTZjNTlhZmIzMWNjNzM3MWVhZWJiNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3YmY3YmEyNjYzNWZkM2IzN2IyNzg1Njg4NmE2NjcyYjhkYTExMWVmZDljOWNiN2NmM2JkNmFjYmQ4MDM2MTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyYzBkNDNlYjdjZDM2ZmM0YzI5NjJiMjI1YmU3ZTA5NTllODUzNDUxNjRiMjNhMDQ5MDg4MmZhY2QwYmI5NWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiNWEzZDA5YTM2OWZlOWUwYzljNWM4MTNmYjIxY2UzNGFmMjNmZDc3YTFiZGQ3MThiZTdlMzYzZWZiMGI1ZmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f203e023965e49878075613552a1a74d",
+      "statement": "질문 재생성의 UI 할당량은 본인 읽기만 가능한 `regenerateCounts/{uid}` 구독을 사용한 표시용 값이고, 서버 `regenerateCardQuestion`이 Free 3회·Pro 20회 일일 한도를 최종 검사하여 초과 시 429를 반환한다.",
+      "evidence": [
+        {
+          "resource": "repo://app/src/features/subscription/model/use-regenerate-quota.ts#L22-L63",
+          "version": "repo-lines-v1:sha256:4620ff83f3d8f908dc9b5c9105773cd1fc73e082e83b25449e8a242370c4ab82:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViYzM0MjNjNTI4MTM4Y2Y3ZDE1NjNjNmFmZWJjNjJiNWM5ODg1OTVhZWE1ZmYzZjBiODJlNDIyMDRiMzg3YmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1ZWY5MzFkOTU3Mzc3MmU1MmM2MGMxMjMxMTY4MDQzY2MzYjY5NmNjNGFjNTQ3ZjMyYzM2ZTc3M2FhNDJkODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        },
+        {
+          "resource": "repo://firestore.rules#L180-L185",
+          "version": "repo-lines-v1:sha256:389746c7e049b4d317f478ead9f19d6b9d4433274990b2c8214e38cf2ffcfd7e:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmRhZDcyNzE5ZTZkOTExYjUwNmViNjA2ZWNjOWQwZGFkNDc5YzY4YzE4NDIyZjQwNDFlYTc4MjFhODJlMTZmNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDRiOWEwYjE2Yjk5MTBiYWE1ZDBhNGRjYWZmOGE2MGM0Mjk2MzNiZjJhZTNjYmFjYzgyMDI5MDc1ODBkMTBjYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2E1ODBlZDM1NDRiYzg0NWM5Yjk2YzhmNmFkYjhlMzk5ZDI3ZjQ2ZjM5YjYxYTE3ZTY1YzI0ZGMyZjA3MGRkNCJ9"
+        },
+        {
+          "resource": "repo://functions/src/regenerateQuestion.ts#L102-L132",
+          "version": "repo-lines-v1:sha256:ad07855b25f34fc26591fadddc6bfde180c02a6ce0177bdcab87c7f348cd8534:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4Zjk5ZGFhZGEwMTM1MjdiMTczYTYwNWE5ZDM0YzNiY2FkNjRhNzJhMmY0ZTMxNWQ1M2ZjYjg3Yjk1NWZhYjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0NWJjNWMxNTJiNGZlOGQyYTFhNzQ5MGE0YmE1YWJmOGRiMDRmZDA0ZGY4YmU3ZDQ0ZWZlOTE0MzA4ZDUzMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxNzNmOWUxMGY0ZGY5YTE5Y2E3YTA3YjJhOGExNzZiNDFjZjNkYWRkMzM4ZGM3MmY2NzRkNWNkMTBiM2IwYTcifQ"
+        },
+        {
+          "resource": "repo://functions/src/regenerateQuestion.ts#L9-L22",
+          "version": "repo-lines-v1:sha256:3a53acfcf6f0daee971804dc07f95e6782411c200b28adc54ebb9f7bc8fee01c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxMjZiYjI0MDY5NWIwMDBjY2ViZTk1YzA5NmFkN2U5NjdiNjA3NGRiMTAyYzY4YjBjZmUyNjgwM2ExMzY3YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0YWFmMmUxMzFlZGY3YjhjOWVmNjZhZWE2MzZiYTE5ZjkzYjVkNDU5NTI2Y2RjOTdlYmFkZTNlMGFlY2ZjZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzNmJjYjIwNDdlM2QwYzJiZDVmZTUyMzhmMjdiYjA0MjIzNzIwNzk5M2U1ZDBiMGQxMjA4MzljM2VjM2M5MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiZWFiMGY5MjkzZGJmYTJiZDcwMzYyNzk0ZDYwOTQ2OTA5NDNiYmY2OWIzZTNiNzZjODJjOGExMGUxZTZkYzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a60e431902df4cdfb6e5e80aaab4a96e",
+      "statement": "로그인 질문 재생성은 OpenAI 응답 파싱 뒤 `regenerateCounts`를 기록하므로 실패한 모델 호출은 사용량을 기록하지 않지만, 카운터 읽기·한도 검사·모델 호출·쓰기가 단일 Firestore 트랜잭션이 아니어서 동시 요청에는 엄격한 상한 원자성이 없다.",
+      "evidence": [
+        {
+          "resource": "repo://functions/src/regenerateQuestion.ts#L117-L132",
+          "version": "repo-lines-v1:sha256:ba04cfc0fd30d585df8a859f5e9871dbaa498619bbfcc5a84240b9c21d834a5a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZmU1NGIyOTM2Y2U0NjAyMjcyZTE0MzExYzE2OWI3YTZlY2M5ZTZjZmQwYzg1ZWU0ZmI3MWMyMjk0ZTQyYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwY2ZjODBkMDMxYThlMjU3ZDgxN2I2ODllYzk3NTM2Zjc1NDdlZGVhOGQ1ZWU1MTdiYTViN2FhYTJlMzk1NDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIxNzNmOWUxMGY0ZGY5YTE5Y2E3YTA3YjJhOGExNzZiNDFjZjNkYWRkMzM4ZGM3MmY2NzRkNWNkMTBiM2IwYTcifQ"
+        },
+        {
+          "resource": "repo://functions/src/regenerateQuestion.ts#L149-L193",
+          "version": "repo-lines-v1:sha256:0f4680b3ea07b62656adfbd1039d234306992f318687d8e5170ab252f0a2149f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1MGJhNjkzYzJlYTVjODllYWM4ZTliZjZkZDZjOWViNDQ3OTA5NmQwMjhjMDE0OTIzMGM0Y2RiZGExZjU3MzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZjRiM2QxZmYzZmIzYTQzMDVlYTBmMWIxZWZiZTc5OWExYmE0MmE4YTM5Y2U1OGMzMWMwYTIzMjI2ZmFjZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzYjA2NmY4YmFkY2EwMmZhNmQ2MDgzOGQxYzE0OWI0YTkxZTk3NDAwYWE0N2Q5YjllZThiYmVkYzMzMDcxYWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmMTkyNTBmNDFjMzQ2OWE4NjMyN2RkNjE5MDA0MTUzMDM3ZjY0OTc4Yzk4MjYwMmRlY2VkNzlkMWViYTk1YTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.0",
+    "at": "2026-12-06T22:07:19.319Z"
+  }
+}

@@ -1,14 +1,18 @@
 ---
 type: operations-workflow
-title: 로컬 실행과 Firebase 배포
-description: app과 Cloud Functions의 환경 변수 생성, 프록시, 빌드, 에뮬레이터 및 Firebase 배포 순서를 설명한다. 번들 시점 Functions URL과 Hosting 산출물의 배포 불변식을 중심으로 안전한 검증 절차를 정리한다.
+title: 로컬 개발·에뮬레이터·배포 절차
+description: Vite 앱과 Firebase Cloud Functions의 환경 설정, Functions Emulator 프록시, 빌드·수동 검증 및 Firebase 배포 순서를 설명한다. Hosting이 기존 app/dist를 그대로 올리는 특성을 고려해 번들 시점 Functions URL과 배포 순서를 관리한다.
 tags: [firebase, deployment, local-development, vite, operations]
 verified:
   - by: openwiki/0.7.0
-    at: 2026-10-05T07:59:19.883Z
+    at: 2026-12-06T22:07:19.319Z
 sources:
+  - id: openwiki-source-57b81e54d1113287ebfdf6f8
+    resource: repo://.github/CONTRIBUTING.md
   - id: openwiki-source-ea70eb6c045047448e446296
     resource: repo://.gitignore
+  - id: openwiki-source-728b7409249f85eb89f094f6
+    resource: repo://.worktreeinclude
   - id: openwiki-source-2e864397dd35ae1d8930724e
     resource: repo://app/.env.example
   - id: openwiki-source-bb10b670204c16db33dbab0b
@@ -25,8 +29,12 @@ sources:
     resource: repo://firebase.json
   - id: openwiki-source-354704af6b257d0a5d6ce676
     resource: repo://functions/package.json
+  - id: openwiki-source-bcaca72a0469dfd8f568b3ca
+    resource: repo://functions/src/flashcard-pregeneration.ts
   - id: openwiki-source-94f067e411507438068e4aeb
     resource: repo://functions/src/index.ts
+  - id: openwiki-source-89ba699eeec5f26ffb1f3f63
+    resource: repo://functions/src/schedule.ts
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
   - id: openwiki-source-40275cb92c3610938f16ade3
@@ -35,47 +43,47 @@ sources:
     resource: repo://README.md
   - id: openwiki-source-82f574a2d5a654bb69161540
     resource: repo://scripts/setup-proxy.js
-generated: { by: "openwiki/0.7.0", at: "2026-10-05T07:59:19.883Z" }
+generated: { by: "openwiki/0.7.0", at: "2026-12-06T22:07:19.319Z" }
 ---
 
-# 로컬 실행과 Firebase 배포
+# 로컬 개발·에뮬레이터·배포 절차
 
-이 저장소는 Vite 기반 브라우저 패키지 `app`과 Firebase Cloud Functions 패키지 `functions`를 **서로 별도로 빌드**한다. 개발 중 브라우저의 Functions 요청은 Vite의 `/api` 프록시를 거쳐 Functions Emulator로 가고, 배포 번들은 Functions 공개 URL을 직접 호출한다. Firestore·Authentication은 현재 `pnpm serve`가 띄우는 에뮬레이터 범위가 아니므로, 로컬 앱도 `app/.env`가 가리키는 Firebase 프로젝트의 클라이언트 SDK를 사용한다. 로컬 Functions만 격리된다는 점을 이해하고 공유 프로젝트에서 쓰기 동작을 시험할 때 특히 주의한다.
+이 저장소는 Vite 브라우저 앱 `app`과 Firebase Cloud Functions `functions`를 별도 패키지로 둔 pnpm 워크스페이스다. 로컬 브라우저의 Functions 요청은 Vite의 `/api` 프록시를 거쳐 Functions Emulator로 가지만, 배포한 브라우저 번들은 Functions 공개 URL을 직접 호출한다. 따라서 로컬 개발과 배포에서 가장 중요한 계약은 **어느 Firebase 프로젝트를 선택했는지**와 **그 프로젝트의 Functions URL을 포함해 새 `app/dist`를 빌드했는지**다.
 
 ```mermaid
 sequenceDiagram
   participant Dev as 개발자
   participant Env as app/.env
-  participant Proxy as pnpm proxy
-  participant Emu as Functions Emulator
+  participant Setup as pnpm proxy
+  participant Emulator as Functions Emulator
   participant Vite as Vite dev server
-  participant Browser
-  participant Fn as Cloud Functions
-  participant Host as Firebase Hosting
+  participant Browser as 브라우저
+  participant Server as Functions와 Firestore rules
+  participant Hosting as Firebase Hosting
 
-  Dev->>Env: Firebase 웹 설정과 선택 값 준비
-  Dev->>Proxy: 프로젝트 ID에서 주소 생성
-  Proxy->>Env: Functions URL 변수 보완
-  Dev->>Emu: pnpm serve
+  Dev->>Env: Firebase 웹 설정 준비
+  Dev->>Setup: 프로젝트 ID에서 URL 키 생성
+  Setup->>Env: Functions URL 키 보완
+  Dev->>Emulator: pnpm serve
   Dev->>Vite: pnpm dev
   Browser->>Vite: /api 요청
-  Vite->>Emu: 접두사 제거 후 프록시
-  Dev->>Dev: pnpm build
-  Dev->>Fn: functions와 rules 배포
-  Dev->>Host: app/dist 배포
+  Vite->>Emulator: 접두사 없이 전달
+  Dev->>Dev: pnpm build 및 lint
+  Dev->>Server: functions와 rules 배포
+  Dev->>Hosting: 새 app/dist 배포
 ```
 
-*환경 변수 생성부터 로컬 프록시, 그리고 명시적으로 빌드한 Hosting 산출물과 Functions·규칙을 배포하는 순서다.*
+*환경 변수 생성부터 Functions Emulator 프록시, 서버 측 단위, Hosting 산출물 배포까지의 운영 순서다.*
 
-## 시작 전: 의존성, 프로젝트 연결, 비밀 관리
+## 시작 전: 설치, 워크트리별 프로젝트 연결, 환경 파일
 
-Node.js 22 이상, pnpm, Firebase CLI가 필요하다. 루트의 package manager는 `pnpm@10.18.0`이고 Functions 런타임도 Node.js 22를 선언한다. 의존성은 루트에서 한 번 설치한다.
+Node.js 22 이상, pnpm, Firebase CLI가 필요하다. 의존성은 루트에서 설치한다.
 
 ```bash
 pnpm install
 ```
 
-Firebase 로그인 뒤에는 현재 작업 사본에 사용할 프로젝트를 선택한다. `.firebaserc`는 무시되는 로컬 연결 파일이므로 새 clone 또는 worktree에서는 다시 연결하고, 배포 전에도 활성 선택을 확인한다.
+`app/.env`, `functions/.env`, `.firebaserc`는 Git에서 제외된다. 특히 `.firebaserc`는 현재 작업 사본의 Firebase 프로젝트 선택을 저장하므로, 새 clone과 각 worktree에서 다음을 실행해 별도로 연결하고 배포 직전에 활성 프로젝트를 다시 확인한다.
 
 ```bash
 firebase login
@@ -83,113 +91,113 @@ firebase use --add
 firebase use
 ```
 
-`firebase init`은 실행하지 않는다. 저장소가 이미 `firebase.json`, `firestore.rules`, `functions` 코드베이스 설정을 소유한다. 초기화 마법사는 이 배포 설정이나 규칙을 변경·덮어쓸 위험이 있으므로, 프로젝트 연결에는 `firebase use --add`만 사용한다.
+`firebase init`은 실행하지 않는다. 저장소에는 이미 `firebase.json`, `firestore.rules`, `functions` 코드베이스가 있으므로 초기화 마법사가 기존 설정을 변경하거나 덮어쓸 위험이 있다. 프로젝트 연결에는 `firebase use --add`를 사용한다. Orca worktree에서는 `.worktreeinclude`에 따라 `app/.env`와 `functions/.env`가 기본 체크아웃에서 복사될 수 있지만, `.firebaserc`는 복사되지 않으므로 위 연결 절차는 worktree마다 필요하다.
 
-`app/.env.example`을 `app/.env`로 복사해 Firebase 웹 SDK가 초기화에 쓰는 `VITE_API_KEY`, `VITE_AUTH_DOMAIN`, `VITE_PROJECT_ID`, `VITE_STORAGE_BUCKET`, `VITE_MESSAGING_SENDER_ID`, `VITE_APP_ID`, `VITE_MEASUREMENT_ID`를 준비한다. 웹 푸시를 사용할 때는 `VITE_VAPID_KEY`, 분석을 사용할 때는 선택적으로 `VITE_CLARITY_PROJECT_ID`도 설정한다. Functions의 AI 경로에는 `functions/.env`의 `OPENAI_API_KEY`가 필요하다. 어떤 파일도 저장소에 커밋하지 말고, 값·키·운영 프로젝트 식별자를 문서나 로그에 복사하지 않는다.
+`app/.env.example`을 `app/.env`로 복사한 뒤, 다음처럼 **이름과 용도만** 기준으로 값을 준비한다. 값을 문서, 로그, 스크린샷 또는 커밋에 넣지 않는다.
 
 ```bash
 cp app/.env.example app/.env
 ```
 
-## `pnpm proxy`: 주소를 만드는 빌드 전 계약
+| 파일 | 환경 변수 | 용도 |
+| --- | --- | --- |
+| `app/.env` | `VITE_API_KEY`, `VITE_AUTH_DOMAIN`, `VITE_PROJECT_ID`, `VITE_STORAGE_BUCKET`, `VITE_MESSAGING_SENDER_ID`, `VITE_APP_ID`, `VITE_MEASUREMENT_ID` | Firebase 웹 SDK의 앱·Auth·Firestore 초기화 설정 |
+| `app/.env` | `VITE_VAPID_KEY` | 웹 푸시를 사용할 때의 VAPID 공개 키 |
+| `app/.env` | `VITE_CLARITY_PROJECT_ID` | 선택적 Microsoft Clarity 설정 |
+| `app/.env` | `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_REGION`, `VITE_FUNCTIONS_URL_LOCAL`, `VITE_FUNCTIONS_URL_PROD` | `pnpm proxy`가 채우는 Functions 프로젝트·리전·로컬 및 프로덕션 호출 주소 |
+| `functions/.env` | `OPENAI_API_KEY` | AI Functions의 외부 API 호출 키 |
 
-`pnpm proxy`는 `scripts/setup-proxy.js`를 실행한다. 이 스크립트는 `app/.env`의 `VITE_PROJECT_ID`를 읽어 아래의 Functions 관련 키를 보완한다.
+Firebase 클라이언트는 위 웹 설정으로 Auth와 Firestore 인스턴스를 생성한다. 클라이언트 코드에는 Auth 또는 Firestore Emulator에 연결하는 코드가 없으며, 루트 로컬 실행 명령도 Functions Emulator만 대상으로 한다. 그러므로 로컬 앱의 Auth·Firestore 동작은 `app/.env`가 가리키는 Firebase 프로젝트를 사용한다. 테스트 프로젝트를 선택하고, 공유·운영 프로젝트에서 쓰기 동작을 임의로 검증하지 않는다. 데이터와 규칙 경계는 [Firestore 데이터 경계](../architecture/firestore-data-boundary.md)를 참고한다.
 
-| 키 | 용도 |
-| --- | --- |
-| `VITE_FIREBASE_PROJECT_ID` | Functions 주소 구성에 쓰는 Firebase 프로젝트 ID의 복사본 |
-| `VITE_FIREBASE_REGION` | Functions 리전 |
-| `VITE_FUNCTIONS_URL_LOCAL` | Vite 개발 프록시가 향할 Emulator 기본 URL |
-| `VITE_FUNCTIONS_URL_PROD` | 프로덕션 브라우저가 HTTP Functions를 호출할 기본 URL |
+## `pnpm proxy`: Functions URL을 만드는 단계
 
-이 명령은 파일이나 `VITE_PROJECT_ID`가 없으면 실패한다. 이미 값이 있는 키는 **덮어쓰지 않으며**, 빈 값만 채운다. 따라서 Firebase 프로젝트나 리전을 바꿨다면 기존의 비어 있지 않은 URL이 새 프로젝트와 일치하는지 확인해야 한다. 단순히 명령을 다시 실행하는 것만으로 오래된 값이 교체되지는 않는다.
-
-Functions URL은 런타임에 서버에서 발견되는 설정이 아니다. Vite는 production 모드에서 `VITE_FUNCTIONS_URL_PROD`를 읽고, API 모듈은 이를 프로덕션 번들에 포함해 함수 이름을 붙여 요청한다. 반대로 development 모듈은 `/api`만 요청한다. 즉 URL·리전·프로젝트를 변경한 뒤에는 다음을 반드시 지킨다.
-
-1. `app/.env`의 `VITE_PROJECT_ID`와 자동 생성 Functions URL 키가 의도한 프로젝트·리전을 가리키는지 검토한다.
-2. `pnpm proxy`로 누락되거나 빈 키를 보완한다.
-3. Vite 개발 서버를 재시작하고, 배포용이면 `pnpm build`로 **새 번들**을 만든다.
-4. 이미 배포된 Hosting 파일은 이전 URL을 포함하므로, Functions만 재배포해서 클라이언트의 호출 대상을 바꿀 수 없다는 점을 확인한다.
-
-이 계약은 공개 URL을 비밀로 만드는 장치가 아니다. 공개 AI HTTP 함수는 URL 은닉 대신 서버의 인증·입력·사용량 경계로 보호한다. 호출 보안의 상세는 [공개 AI 함수 호출 경계](../architecture/ai-call-guard.md)를 참고한다.
-
-## 로컬 실행: Functions 먼저, Vite는 별도 터미널
-
-다음 순서로 실행한다.
+`pnpm proxy`는 `scripts/setup-proxy.js`를 실행해 `app/.env`의 `VITE_PROJECT_ID`를 읽고 Functions 관련 키를 만든다. `app/.env` 또는 이 프로젝트 ID가 없으면 실패한다. 존재하지만 빈 키는 채우고, 비어 있지 않은 기존 키는 덮어쓰지 않는다. 프로젝트나 리전을 변경했다면 자동 생성 키에 오래된 값이 남아 있지 않은지 반드시 검토한다.
 
 ```bash
 pnpm proxy
+```
+
+Vite는 production 모드에서 `VITE_FUNCTIONS_URL_PROD`, 그 밖의 모드에서 `VITE_FUNCTIONS_URL_LOCAL`을 읽어 `/api` 프록시의 target을 정한다. 프록시는 `/api` 접두사를 제거해 Functions로 전달한다. 예를 들어 프런트엔드의 `/api/openaiChatCompletions`는 Emulator의 `/openaiChatCompletions`에 도달한다.
+
+브라우저 API 모듈은 development에서 `/api`를 기본 URL로 쓰고, production에서는 `VITE_FUNCTIONS_URL_PROD`에 함수 경로를 붙인다. 즉 이 URL은 서버에서 런타임에 발견되는 값이 아니라 Vite 빌드 중 브라우저 번들에 인라인되는 계약이다. 프로젝트·리전·Functions URL을 바꾼 경우에는 다음 순서를 따른다.
+
+1. `app/.env`의 `VITE_PROJECT_ID`와 Functions 관련 키가 의도한 프로젝트를 가리키는지 확인한다.
+2. `pnpm proxy`로 누락되거나 빈 키를 보완한다.
+3. 개발 중이면 Vite를 재시작하고, 배포할 변경이면 `pnpm build`로 새 번들을 만든다.
+4. Functions만 배포해서 이미 Hosting에 올라간 번들의 호출 URL을 바꿀 수 없음을 전제로 Hosting도 갱신할지 결정한다.
+
+AI·GitHub 프록시·구독 API도 이 기본 URL 계약을 공유한다. API별 인증과 통합 경계는 [GitHub 접근](../integrations/github-access.md), [구독·결제](../integrations/subscription-billing.md), 시스템 구성은 [시스템 개요](../architecture/system-overview.md)를 참고한다.
+
+## 로컬 실행: Functions Emulator와 Vite를 분리한다
+
+먼저 Functions를 빌드하고 Functions Emulator를 시작한다.
+
+```bash
 pnpm serve
 ```
 
-다른 터미널에서 다음을 실행한다.
+다른 터미널에서 Vite를 실행한다.
 
 ```bash
 pnpm dev
 ```
 
-루트 `pnpm serve`는 먼저 Functions TypeScript를 빌드한 다음 `firebase emulators:start --only functions`를 실행한다. Functions 패키지의 `serve`도 같은 역할을 한다. Functions가 컴파일되지 않았거나 Emulator가 준비되기 전에 Vite를 띄우면 `/api` 요청을 신뢰성 있게 확인할 수 없으므로 백엔드를 먼저 준비한다.
+루트 `pnpm serve`는 `functions`를 빌드한 뒤 `firebase emulators:start --only functions`를 실행하며, `pnpm dev`는 `app`의 Vite 개발 서버를 실행한다. `--only functions`는 Firestore, Auth, Hosting Emulator를 시작하지 않는다. `/api` 요청까지 확인하려면 Functions Emulator가 준비된 뒤 Vite를 실행하는 편이 안전하다.
 
-Vite 설정은 development 모드에서 `VITE_FUNCTIONS_URL_LOCAL`을 `/api`의 target으로 선택하고, `/api` 접두사를 제거해 전달한다. 예를 들어 프런트엔드의 `/api/openaiChatCompletions` 요청은 Emulator의 `/openaiChatCompletions`로 전달된다. 프로덕션에서는 이 프록시 경로가 아니라 `VITE_FUNCTIONS_URL_PROD`에 같은 함수 이름을 붙여 호출한다. Functions 이름 또는 HTTP 경로를 바꾸면 개발 프록시와 프로덕션 API 모듈을 함께 확인해야 한다.
+Functions 진입점은 Firebase Admin 앱을 초기화하고 HTTP, 스케줄, 태스크 트리거 모듈을 export하며, 전역 최대 인스턴스는 10으로 제한한다. 따라서 Functions를 배포하면 HTTP 엔드포인트만이 아니라 이 export 집합도 함께 갱신된다. 푸시 스케줄의 검증 범위는 [푸시 알림 운영](push-notifications.md)을 참고한다.
 
-`--only functions`은 Firestore, Auth, Hosting Emulator를 시작하지 않는다. 또한 앱 Firebase 초기화에는 `connectFirestoreEmulator`나 `connectAuthEmulator` 연결이 없다. 따라서 로컬에서 Firestore 읽기·쓰기를 수행할 경우 선택한 Firebase 프로젝트의 규칙과 데이터에 영향을 준다. 규칙 변경을 안전하게 점검하려면 먼저 인증·소유자·공개 읽기·거부되어야 할 쓰기를 실제 테스트용 프로젝트에서 작은 범위로 확인하고, 운영 프로젝트를 선택한 상태에서 임의 데이터를 만들지 않는다.
+AI HTTP 호출을 확인할 때는 `functions/.env`의 `OPENAI_API_KEY`가 필요할 수 있다. 키가 없으면 AI 함수는 오류를 반환한다. 비용과 사용량 제한이 적용될 수 있으므로 대표 요청과 실패 경로를 필요한 횟수만 실행하고, 비밀 값은 출력하지 않는다.
 
-Functions의 `OPENAI_API_KEY`가 없으면 AI HTTP 함수는 오류를 응답한다. 키가 필요한 호출을 검증할 때는 키가 로컬에 존재하는지 확인하되, 터미널 출력·스크린샷·PR에 값을 노출하지 않는다. AI 호출의 쿼터와 실패 의미는 [공개 AI 함수 호출 경계](../architecture/ai-call-guard.md)에, 서버 사전 생성 작업은 [오늘의 플래시카드 사전 생성](../flashcard/pregeneration.md)에 정리되어 있다.
+## 빌드·lint·수동 검증
 
-## 빌드와 배포 불변식
-
-루트 `pnpm build`는 워크스페이스 전체의 build 스크립트를 실행한다. `app`은 `tsc && vite build`로 `app/dist`를 만들고, `functions`는 `tsc`로 `functions/lib`을 만든다.
+이 저장소에는 자동화된 테스트 스위트가 없다. 따라서 다음 명령은 자동 테스트가 아니라 타입 검사와 산출물 생성, Functions ESLint 검사다.
 
 ```bash
 pnpm build
 pnpm --filter functions lint
 ```
 
-`firebase.json`에서 Functions는 배포 직전에 `pnpm --prefix "$RESOURCE_DIR" run build`라는 predeploy를 실행한다. 따라서 Functions 단독 배포에는 컴파일 보호막이 있다. 반면 Hosting 설정의 public 디렉터리는 `app/dist`지만 **Hosting에는 predeploy가 없다.** `firebase deploy`나 `firebase deploy --only hosting`은 Vite를 실행하지 않고 현재 존재하는 `app/dist`를 업로드한다.
+루트 `pnpm build`는 두 워크스페이스의 build 스크립트를 실행한다. `app`은 `tsc && vite build`로 `app/dist`를 만들고, `functions`는 TypeScript를 컴파일해 `functions/lib`을 만든다. 빌드·lint 통과 후에는 변경 범위에 맞는 수동 화면 확인을 수행한다.
 
-따라서 다음은 배포 불변식이다.
+- Functions 변경: Emulator에서 대표 HTTP 요청과 인증 실패 또는 입력 오류 경로를 확인한다.
+- Firestore 규칙 변경: 테스트 프로젝트에서 소유자 허용과 비소유자 거부 등 바뀐 규칙 경계를 확인한다. Admin SDK에는 Firestore 보안 규칙이 적용되지 않으므로 Functions의 인증·입력 검증은 별도로 확인한다.
+- 화면 또는 라우트 변경: Vite에서 변경 화면을 확인하고, 배포 후에는 `/`, `/app`, `/app/` 하위 경로 새로고침, `/terms`, `/privacy`를 확인한다.
+- Functions URL 변경: 브라우저 네트워크 도구로 실제 호출 대상이 기대한 Functions URL인지 확인한다.
 
-> Hosting을 배포하기 전에는, 현재 검토한 환경 변수로 `pnpm build`를 성공시켜 새 `app/dist`를 만들어야 한다.
+기여 전 검증과 수동 화면 확인 기준은 [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)에도 있다.
 
-이를 생략하면 배포가 실패할 수도 있지만, 더 위험하게는 이전 산출물이 남아 있으면 오래된 Functions URL·코드·정적 파일을 정상 배포처럼 올릴 수 있다. `app/dist`와 `functions/lib`은 무시되는 생성물이라 clone 후에는 특히 이 순서를 생략할 수 없다.
+## Hosting 산출물과 배포 순서
 
-Hosting은 `/app`과 `/app/**`를 `app.html`로 rewrite하고 `/terms`, `/privacy`는 각 정적 HTML로 보낸다. `vite.config.ts`는 랜딩, 앱, 약관, 개인정보 HTML을 다중 입력으로 빌드한다. 라우트나 엔트리 변경 배포에서는 루트 랜딩, `/app` 새로고침, 약관·개인정보 경로가 모두 새 `app/dist`에서 의도한 문서를 내는지 점검한다.
+`firebase.json`은 Functions 배포 전에 Functions TypeScript 빌드를 실행하고 `firestore.rules`를 배포 대상으로 지정한다. 반면 Hosting의 public 디렉터리는 `app/dist`이며 Hosting predeploy 명령은 없다. 즉 `firebase deploy --only hosting`과 루트 `pnpm push`는 Vite를 실행하지 않고 현재 존재하는 `app/dist`를 올린다.
 
-## 안전한 배포 절차
+> **Hosting 배포 전에 현재 환경 변수로 `pnpm build`를 성공시켜 새 `app/dist`를 만들어야 한다.**
 
-영향 범위를 분리해 검증하고 배포한다. Functions와 Firestore 규칙이 같이 바뀌면 먼저 두 서버 측 단위를 배포해 API와 권한 계약을 맞춘 뒤, 검증한 번들을 Hosting에 올린다.
+이를 생략하면 이전 산출물이 남아 있을 때 이전 코드나 이전 Functions URL이 포함된 정적 파일을 배포할 수 있다. `app/dist`와 `functions/lib`은 Git에서 제외되는 생성물이므로 새 clone에서는 특히 빌드가 필수다.
+
+Hosting은 `/app` 및 `/app/**`를 `app.html`로 rewrite하고, `/terms`와 `/privacy`를 각각의 정적 문서로 보낸다. Vite는 랜딩, 앱, 약관, 개인정보 HTML을 다중 입력으로 빌드한다. 라우트나 HTML 엔트리를 바꾼 배포에서는 위 수동 확인 경로가 새 산출물에서 의도대로 동작하는지 검증한다.
+
+서버 코드와 규칙을 함께 바꿨다면 먼저 Functions와 규칙을 배포해 서버 측 계약을 맞추고, 검증한 브라우저 번들을 Hosting에 배포한다.
 
 ```bash
-# 1. 활성 Firebase 프로젝트를 눈으로 확인
+# 1. 현재 worktree의 대상 프로젝트 확인
 firebase use
 
-# 2. app/.env의 Functions URL 계약을 확인한 뒤 전체 빌드 및 Functions 정적 검사
+# 2. Functions URL 키 확인 후 새 산출물과 Functions 정적 검사 생성
 pnpm proxy
 pnpm build
 pnpm --filter functions lint
 
-# 3. 서버 코드와 규칙 배포
+# 3. 서버 코드와 Firestore 규칙 배포
 firebase deploy --only functions,firestore:rules
 
-# 4. 방금 만든 app/dist만 Hosting에 배포
+# 4. 방금 빌드한 app/dist를 Hosting에 배포
 firebase deploy --only hosting
 ```
 
-전체 배포가 필요한 경우 루트 명령도 사용할 수 있다.
+전체 배포는 다음 명령으로도 실행할 수 있지만, 이 명령은 Firebase CLI의 별칭일 뿐 Hosting 빌드를 대신하지 않는다.
 
 ```bash
 pnpm push
 ```
 
-다만 `pnpm push`는 `firebase deploy`의 별칭일 뿐 Hosting 빌드를 대신하지 않는다. 위의 빌드·활성 프로젝트·환경 변수 점검을 먼저 수행한 뒤에만 사용한다. Functions만 수정했더라도 클라이언트 URL이나 응답 계약이 바뀌었다면 Hosting을 포함해 새 번들을 배포해야 한다. 반대로 정적 UI만 바뀐 경우에도 Hosting predeploy 부재 때문에 build는 여전히 선행 조건이다.
-
-### 배포 전후 점검표
-
-- `firebase use`가 의도한 프로젝트를 가리키는지 확인한다. 프로젝트 ID나 키 값을 문서화하거나 공유하지 않는다.
-- `pnpm proxy` 실행 뒤 `VITE_FUNCTIONS_URL_PROD`가 현재 프로젝트·리전과 일치하는지, 비어 있지 않은 오래된 값이 남지 않았는지 확인한다.
-- `pnpm build`와 `pnpm --filter functions lint`가 통과하는지 확인한다. 저장소에는 전용 자동 테스트 스위트가 없으므로 변경한 경계를 수동으로 확인한다.
-- Functions 변경이면 Emulator에서 대표 HTTP 요청과 인증 실패 경로를 확인한다. 공개 AI 호출은 한도·외부 모델 비용이 있으므로 반복 호출을 무작정 하지 않는다.
-- 규칙 변경이면 최소한 소유자 읽기·쓰기, 비소유자 접근 거부, 공개 캐시 읽기, 서버 전용 컬렉션의 클라이언트 거부를 확인한다. 규칙은 Admin SDK 경로에는 적용되지 않으므로 Functions의 인증·입력 검증도 별도로 점검한다.
-- Hosting 배포 뒤 `/`, `/app`, `/app/` 하위 새로고침, `/terms`, `/privacy`를 확인하고, 실제 API 호출이 이전 번들 URL이 아니라 기대한 Functions 대상으로 향하는지 브라우저 네트워크 도구에서 확인한다.
-
-Functions는 `index.ts`에서 HTTP·스케줄·태스크 트리거를 export하므로 서버 배포에는 이 집합이 함께 포함된다. 전역 컨테이너 상한도 함께 적용된다. 배포가 끝났다고 스케줄 작업의 결과까지 즉시 바뀌는 것은 아니다. 예를 들어 랜딩 데모 카드의 갱신·사전 생성은 별도 스케줄과 데이터 상태를 따르므로, 트리거 변경은 다음 실행 또는 의도적인 운영 검증 시점까지 관찰해야 한다.
+UI만 바뀐 경우에도 `pnpm build`가 선행되어야 한다. Functions만 바뀌었더라도 응답 계약 또는 Functions URL을 소비하는 클라이언트가 바뀌었다면, 새 번들을 빌드하고 Hosting을 포함해 배포한다. 처음 실행하는 경우의 전체 설정은 [빠른 시작](../quickstart.md)을 참고한다.
