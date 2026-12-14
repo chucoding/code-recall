@@ -1,6 +1,6 @@
 ---
 type: generation-workflow
-title: 오늘의 플래시카드 사전 생성
+title: 시간대별 플래시카드 사전 생성
 description: 사용자 타임존의 새벽에 최근 활동 사용자의 오늘 덱을 Cloud Tasks로 생성해 첫 화면의 GitHub·AI 대기를 줄이는 서버 워크플로를 설명한다. 대상 선정, 앱과의 저장 경쟁, 완료 기록 및 재시도 경계를 다룬다.
 tags: [flashcard, scheduler, cloud-tasks, firestore]
 sources:
@@ -8,21 +8,27 @@ sources:
     resource: repo://app/src/features/flashcard/model/useTodayFlashcards.ts
   - id: openwiki-source-60b51f83565a4de6497fc329
     resource: repo://firestore.rules
+  - id: openwiki-source-5a4dfd84d0c43f8e8e449364
+    resource: repo://functions/src/flashcard-deck-size.ts
+  - id: openwiki-source-658fd29abbfa6aaa597050c9
+    resource: repo://functions/src/flashcard-generation.ts
   - id: openwiki-source-bcaca72a0469dfd8f568b3ca
     resource: repo://functions/src/flashcard-pregeneration.ts
   - id: openwiki-source-94f067e411507438068e4aeb
     resource: repo://functions/src/index.ts
+  - id: openwiki-source-7b16b1573c8ef4417ee924bc
+    resource: repo://functions/src/timezone.ts
+generated: { by: "openwiki/0.7.0", at: "2026-12-14T05:21:44.239Z" }
 verified:
   - by: openwiki/0.7.0
-    at: 2026-10-05T07:59:19.883Z
-generated: { by: "openwiki/0.7.0", at: "2026-10-05T07:59:19.883Z" }
+    at: 2026-12-14T05:21:44.239Z
 ---
 
 ## 목적과 경계
 
 앱의 `useTodayFlashcards`는 먼저 `users/{uid}/flashcards/{YYYY-MM-DD}`에서 현재 언어 덱을 읽는다. 덱이 있으면 즉시 표시하지만, 현재·반대 언어 덱이 모두 없으면 브라우저가 저장소별·복습 날짜별 GitHub 조회와 AI 생성을 수행한다. 사전 생성은 이 **캐시 미스의 첫 화면 대기**를 줄이기 위해, 사용자의 현지 날짜가 바뀐 뒤 서버가 같은 날짜 문서의 덱을 먼저 채우는 보완 경로다. 사전 생성 대상이 아니거나 생성에 실패해도 앱의 기존 즉시 생성 경로는 유지된다. 생성 경로와 언어 전환의 우선순위는 [카드 생성 경로](generation-paths.md)를 참고한다.
 
-서버는 앱과 별도 덱이나 별도 날짜 규칙을 만들지 않는다. 앱이 열릴 때 브라우저의 IANA 시간대와 현재 표시 언어(`ko` 또는 `en`)를 `users/{uid}`에 best-effort로 동기화하고, 서버는 그 값을 사용해 `dateKey`와 카드 언어를 정한다. 날짜 계산은 `Intl` 기반이며, 현지 날짜의 자정부터 다음 자정 직전까지를 GitHub 커밋 조회 구간으로 계산하므로 서머타임 전환일도 해당 시간대의 경계를 따른다.
+서버는 앱과 별도 덱이나 별도 날짜 규칙을 만들지 않는다. 선택 저장소가 있는 로그인 사용자가 앱에서 오늘 덱을 불러올 때 브라우저의 IANA 시간대와 현재 표시 언어(`ko` 또는 `en`)를 `users/{uid}`에 best-effort로 동기화하고, 서버는 그 값을 사용해 `dateKey`와 카드 언어를 정한다. 날짜 계산은 `Intl` 기반이며, 현지 날짜의 자정부터 다음 자정 직전까지를 GitHub 커밋 조회 구간으로 계산하므로 서머타임 전환일도 해당 시간대의 경계를 따른다.
 
 - **읽기·쓰기 대상:** 생성 결과는 `data_ko` 또는 `data_en`만 병합해 사용자 날짜 덱에 쓴다. 서버는 해당 문서에 비어 있지 않은 덱이 어느 언어로든 있으면 생성하지 않는다. 다른 언어를 나중에 채우는 책임은 앱의 번역 경로에 있다.
 - **서버 전용 상태:** `flashcardPregeneration/{uid}`에는 그 사용자·날짜의 처리가 끝났다는 기록을 둔다. 이 컬렉션에는 Firestore 규칙의 `match`가 없으므로 클라이언트는 읽거나 쓰거나 삭제할 수 없다. 소유권 경계는 [Firestore 데이터 경계](../architecture/firestore-data-boundary.md)를 참고한다.
@@ -39,6 +45,8 @@ sequenceDiagram
   participant Status as Firestore 완료 기록
   participant Queue as Cloud Tasks
   participant Task as 사용자 태스크
+  participant GitHub as GitHub API
+  participant AI as OpenAI API
   participant Deck as Firestore 날짜 덱
   participant App as 앱 즉시 생성
 
@@ -49,11 +57,15 @@ sequenceDiagram
   Scheduler->>Queue: uid dateKey localHour 태스크 등록
   Queue->>Task: 최대 동시 5개로 디스패치
   Task->>Status: 이미 같은 날짜 완료인지 확인
+  Task->>Users: 설정과 GitHub 토큰 조회
   Task->>Deck: 어느 언어든 비어 있지 않은 덱인지 확인
   par 앱과 태스크가 함께 시작
     App->>Deck: 캐시 미스 뒤 즉시 생성 결과 저장
   and 서버 생성
-    Task->>Task: 저장소와 복습 날짜 조합 병렬 생성
+    Task->>GitHub: 저장소와 복습 날짜 조합의 커밋과 diff 조회
+    GitHub-->>Task: 첫 변경 커밋의 diff
+    Task->>AI: 선택 언어의 구조화 카드 생성 요청
+    AI-->>Task: 질문 답변 카드
   end
   Task->>Deck: 트랜잭션 안에서 덱을 다시 확인
   alt 서버가 먼저 저장
@@ -70,7 +82,7 @@ sequenceDiagram
   end
 ```
 
-*스케줄러의 대상 선정, 큐의 제한된 실행, 앱과 서버의 날짜 덱 저장 경쟁, 완료·재시도 분기를 보여 준다.*
+*스케줄러의 시간대별 대상 선정부터 Cloud Tasks, GitHub·AI 생성, 앱과 서버의 날짜 덱 저장 경쟁, 완료·재시도 분기까지를 보여 준다.*
 
 ### 대상 선정과 중복 등록 방지
 

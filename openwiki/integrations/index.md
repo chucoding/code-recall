@@ -1,3 +1,3 @@
 # 파일
 
-- [GitHub 인증과 커밋 조회 경계](github-access.md) - GitHub OAuth 토큰을 Firebase 사용자 문서와 서버 프록시를 통해 사용하는 방식, 선택한 저장소와 브랜치의 적용 범위, 로그인·데모·raw URL 조회의 접근 경계를 설명한다.
+- [GitHub 인증과 저장소 접근](github-access.md) - GitHub OAuth 토큰을 사용자 문서에 보관하고 Firebase ID 토큰으로 Functions 프록시를 인증하는 접근 흐름을 설명한다. 선택 저장소·브랜치, raw 파일 조회, 공개 데모의 서로 다른 접근 경계도 다룬다.
