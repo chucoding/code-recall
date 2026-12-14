@@ -1,14 +1,15 @@
 ---
 type: operations-workflow
-title: 로컬 실행과 Firebase 배포
+title: 로컬 개발과 Firebase 배포
 description: app과 Cloud Functions의 환경 변수 생성, 프록시, 빌드, 에뮬레이터 및 Firebase 배포 순서를 설명한다. 번들 시점 Functions URL과 Hosting 산출물의 배포 불변식을 중심으로 안전한 검증 절차를 정리한다.
 tags: [firebase, deployment, local-development, vite, operations]
-verified:
-  - by: openwiki/0.7.0
-    at: 2026-10-05T07:59:19.883Z
 sources:
+  - id: openwiki-source-57b81e54d1113287ebfdf6f8
+    resource: repo://.github/CONTRIBUTING.md
   - id: openwiki-source-ea70eb6c045047448e446296
     resource: repo://.gitignore
+  - id: openwiki-source-728b7409249f85eb89f094f6
+    resource: repo://.worktreeinclude
   - id: openwiki-source-2e864397dd35ae1d8930724e
     resource: repo://app/.env.example
   - id: openwiki-source-bb10b670204c16db33dbab0b
@@ -25,6 +26,8 @@ sources:
     resource: repo://firebase.json
   - id: openwiki-source-354704af6b257d0a5d6ce676
     resource: repo://functions/package.json
+  - id: openwiki-source-bcaca72a0469dfd8f568b3ca
+    resource: repo://functions/src/flashcard-pregeneration.ts
   - id: openwiki-source-94f067e411507438068e4aeb
     resource: repo://functions/src/index.ts
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
@@ -35,10 +38,13 @@ sources:
     resource: repo://README.md
   - id: openwiki-source-82f574a2d5a654bb69161540
     resource: repo://scripts/setup-proxy.js
-generated: { by: "openwiki/0.7.0", at: "2026-10-05T07:59:19.883Z" }
+generated: { by: "openwiki/0.7.0", at: "2026-12-14T05:21:44.239Z" }
+verified:
+  - by: openwiki/0.7.0
+    at: 2026-12-14T05:21:44.239Z
 ---
 
-# 로컬 실행과 Firebase 배포
+# 로컬 개발과 Firebase 배포
 
 이 저장소는 Vite 기반 브라우저 패키지 `app`과 Firebase Cloud Functions 패키지 `functions`를 **서로 별도로 빌드**한다. 개발 중 브라우저의 Functions 요청은 Vite의 `/api` 프록시를 거쳐 Functions Emulator로 가고, 배포 번들은 Functions 공개 URL을 직접 호출한다. Firestore·Authentication은 현재 `pnpm serve`가 띄우는 에뮬레이터 범위가 아니므로, 로컬 앱도 `app/.env`가 가리키는 Firebase 프로젝트의 클라이언트 SDK를 사용한다. 로컬 Functions만 격리된다는 점을 이해하고 공유 프로젝트에서 쓰기 동작을 시험할 때 특히 주의한다.
 
@@ -85,7 +91,7 @@ firebase use
 
 `firebase init`은 실행하지 않는다. 저장소가 이미 `firebase.json`, `firestore.rules`, `functions` 코드베이스 설정을 소유한다. 초기화 마법사는 이 배포 설정이나 규칙을 변경·덮어쓸 위험이 있으므로, 프로젝트 연결에는 `firebase use --add`만 사용한다.
 
-`app/.env.example`을 `app/.env`로 복사해 Firebase 웹 SDK가 초기화에 쓰는 `VITE_API_KEY`, `VITE_AUTH_DOMAIN`, `VITE_PROJECT_ID`, `VITE_STORAGE_BUCKET`, `VITE_MESSAGING_SENDER_ID`, `VITE_APP_ID`, `VITE_MEASUREMENT_ID`를 준비한다. 웹 푸시를 사용할 때는 `VITE_VAPID_KEY`, 분석을 사용할 때는 선택적으로 `VITE_CLARITY_PROJECT_ID`도 설정한다. Functions의 AI 경로에는 `functions/.env`의 `OPENAI_API_KEY`가 필요하다. 어떤 파일도 저장소에 커밋하지 말고, 값·키·운영 프로젝트 식별자를 문서나 로그에 복사하지 않는다.
+`app/.env.example`을 `app/.env`로 복사해 Firebase 웹 SDK가 초기화에 쓰는 `VITE_API_KEY`, `VITE_AUTH_DOMAIN`, `VITE_PROJECT_ID`, `VITE_STORAGE_BUCKET`, `VITE_MESSAGING_SENDER_ID`, `VITE_APP_ID`, `VITE_MEASUREMENT_ID`를 준비한다. 웹 푸시를 사용할 때는 `VITE_VAPID_KEY`, 분석을 사용할 때는 선택적으로 `VITE_CLARITY_PROJECT_ID`도 설정한다. Functions의 AI 경로에는 `functions/.env`의 `OPENAI_API_KEY`가 필요하다. `.env`와 `.firebaserc`는 Git에서 무시된다. Orca 워크트리는 `app/.env`와 `functions/.env`를 기본 체크아웃에서 복사할 수 있지만 `.firebaserc`는 복사하지 않으므로, 워크트리마다 다시 프로젝트를 연결한다. 어떤 파일도 저장소에 커밋하지 말고, 값·키·운영 프로젝트 식별자를 문서나 로그에 복사하지 않는다.
 
 ```bash
 cp app/.env.example app/.env
@@ -153,7 +159,7 @@ pnpm --filter functions lint
 
 이를 생략하면 배포가 실패할 수도 있지만, 더 위험하게는 이전 산출물이 남아 있으면 오래된 Functions URL·코드·정적 파일을 정상 배포처럼 올릴 수 있다. `app/dist`와 `functions/lib`은 무시되는 생성물이라 clone 후에는 특히 이 순서를 생략할 수 없다.
 
-Hosting은 `/app`과 `/app/**`를 `app.html`로 rewrite하고 `/terms`, `/privacy`는 각 정적 HTML로 보낸다. `vite.config.ts`는 랜딩, 앱, 약관, 개인정보 HTML을 다중 입력으로 빌드한다. 라우트나 엔트리 변경 배포에서는 루트 랜딩, `/app` 새로고침, 약관·개인정보 경로가 모두 새 `app/dist`에서 의도한 문서를 내는지 점검한다.
+Hosting은 `/app`과 `/app/**`를 `app.html`로 rewrite하고 `/terms`, `/privacy`는 각 정적 HTML로 보낸다. `vite.config.ts`는 랜딩·앱과 한국어·영어 약관 및 개인정보 문서, 즉 `index.html`, `app.html`, `terms.html`, `terms-en.html`, `privacy.html`, `privacy-en.html`을 다중 입력으로 빌드한다. 라우트나 엔트리 변경 배포에서는 루트 랜딩, `/app` 새로고침, rewrite된 약관·개인정보 경로가 모두 새 `app/dist`에서 의도한 문서를 내는지 점검한다.
 
 ## 안전한 배포 절차
 
